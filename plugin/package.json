@@ -9,7 +9,7 @@
   "dependencies": {
     "@opencode-ai/plugin": "^1.19.6",
     "@opencode/plugin": "^2.7.0",
-    "effect": "4.1.0"
+    "effect": "4.2.2"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
