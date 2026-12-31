@@ -1,6 +1,6 @@
 # Python tests
 
-Offline sanity tests for configuration and scripts (no network, no real keyboxes):
+Offline tests for configuration, scripts and the verifier (no network, no real keyboxes; verifier tests generate synthetic certificates with `openssl`):
 
 ```bash
 python3 -m unittest discover -s tests -v

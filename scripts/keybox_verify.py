@@ -15,7 +15,7 @@ Checks per keybox:
   - Private key matches leaf certificate public key
 
 Exit code 0 only when every input keybox passes all checks.
-Requires: python3, openssl on PATH, network access (or cached status/roots files).
+Requires: python3, openssl on PATH, network access (CRL and roots are fetched live on every run).
 """
 import base64
 import hashlib
@@ -30,22 +30,13 @@ from datetime import datetime, timezone
 
 CRL_URL = "https://android.googleapis.com/attestation/status"
 ROOTS_URL = "https://android.googleapis.com/attestation/root"
-CACHE_DIR = os.environ.get("KEYBOX_CACHE_DIR", "/tmp/keybox-verify-cache")
 UA = "Mozilla/5.0 keybox-verify"
 
 
-def fetch(url, cache_name, force=False):
-    os.makedirs(CACHE_DIR, exist_ok=True)
-    path = os.path.join(CACHE_DIR, cache_name)
-    if not force and os.path.exists(path) and os.path.getsize(path) > 0:
-        with open(path, "rb") as f:
-            return f.read(), f"cache:{path}"
+def fetch(url):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=30) as r:
-        data = r.read()
-    with open(path, "wb") as f:
-        f.write(data)
-    return data, url
+        return r.read(), url
 
 
 def run(cmd, data=None):
@@ -77,6 +68,8 @@ def cert_info(pem_path):
 
     rc2, der, _ = run(["openssl", "x509", "-in", pem_path, "-outform", "DER"])
     fp = hashlib.sha256(der).hexdigest() if rc2 == 0 else ""
+    rc3, pub, _ = run(["openssl", "x509", "-in", pem_path, "-noout", "-pubkey"])
+    pub_sha = hashlib.sha256(pub.strip()).hexdigest() if rc3 == 0 and pub.strip() else ""
     _, text, _ = run(["openssl", "x509", "-in", pem_path, "-noout", "-text"])
     t = text.decode("utf-8", "replace")
     key_alg = ""
@@ -98,12 +91,13 @@ def cert_info(pem_path):
         "not_before": dt(g(r"notBefore=(.*)")),
         "not_after": dt(g(r"notAfter=(.*)")),
         "fingerprint_sha256": fp,
+        "public_key_sha256": pub_sha,
         "public_key_algorithm": key_alg,
     }
 
 
 def load_crl():
-    raw, src = fetch(CRL_URL, "status.json")
+    raw, src = fetch(CRL_URL)
     data = json.loads(raw.decode("utf-8"))
     entries = data.get("entries", {})
     rev = {}
@@ -121,7 +115,7 @@ def load_crl():
 
 
 def load_roots(tmpdir):
-    raw, src = fetch(ROOTS_URL, "roots.json")
+    raw, src = fetch(ROOTS_URL)
     arr = json.loads(raw.decode("utf-8"))
     roots = []
     for i, pem in enumerate(arr):
@@ -177,7 +171,7 @@ def verify_file(path, rev, roots, now):
     all_not_revoked = True
     all_valid = True
     kinds = []
-    root_fps = {r["fingerprint_sha256"]: r for r in roots}
+    root_keys = {r["public_key_sha256"]: r for r in roots if r["public_key_sha256"]}
 
     with tempfile.TemporaryDirectory() as td:
         for ki, (alg, body) in enumerate(key_blocks):
@@ -222,28 +216,13 @@ def verify_file(path, rev, roots, now):
             # chain verification
             leaf = cert_paths[0]
             last_info = cert_info(cert_paths[-1])
-            root_match = root_fps.get(last_info["fingerprint_sha256"])
-            # The legacy Google Hardware Attestation Root (2019, serial D50FF25BA3F2D6B3,
-            # subject f92009e853b6b045) shares its subject with the 2022 root returned by
-            # /attestation/root and is not listed there. Accept it when self-signed RSA-4096.
-            self_rc, _, _ = run(["openssl", "verify", "-CAfile", cert_paths[-1], cert_paths[-1]])
-            self_signed_ok = self_rc == 0
-            legacy_hw = (
-                self_signed_ok
-                and "f92009e853b6b045" in last_info["subject"]
-                and last_info["public_key_algorithm"].startswith("RSA-4096")
-            )
+            root_match = root_keys.get(last_info["public_key_sha256"])
+            ca_file = cert_paths[-1]
             if root_match:
-                ca_file = root_match["path"]
                 kind = classify_root(root_match)
-                root_trusted = True
-            elif legacy_hw:
-                ca_file = cert_paths[-1]
-                kind = "hardware"
                 root_trusted = True
             else:
                 all_root_trusted = False
-                ca_file = cert_paths[-1]  # still test internal signatures
                 kind = classify_root(last_info)
                 root_trusted = False
             kinds.append(kind)
