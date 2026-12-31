@@ -87,7 +87,22 @@ scripts/push_keybox_adb.sh /path/to/keybox.xml [serial]
 
 ## opencode plugin
 
-Add to your `opencode.json` `plugin` array with an absolute path or relative path:
+The plugin works with both opencode 1.x and 2.x from one entrypoint (`plugin/index.ts`): opencode 1.x calls its `server()` export and opencode 2.x calls `setup()`. Install its dependencies first:
+
+```bash
+cd plugin && npm install
+```
+
+opencode 2.x expects a plugin directory under `plugins`:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["/path/to/keybox-sentinel/plugin"]
+}
+```
+
+opencode 1.x expects the file under `plugin`:
 
 ```json
 {
@@ -96,7 +111,7 @@ Add to your `opencode.json` `plugin` array with an absolute path or relative pat
 }
 ```
 
-Install the plugin dependencies with `npm install` inside `plugin/`, then restart opencode. The plugin exposes `keybox_verify`, `keybox_fetch`, and `keybox_select` tools backed by the scripts.
+Restart opencode. The plugin exposes `keybox_verify`, `keybox_fetch`, and `keybox_select` tools backed by the scripts.
 
 ## Validation semantics
 
