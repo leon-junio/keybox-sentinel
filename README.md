@@ -19,10 +19,10 @@ keybox-sentinel/
 │   ├── keybox_select.py        # verify/filter/dedupe/rank/zip + manifest
 │   ├── keybox_report.py        # markdown report from JSON
 │   └── push_keybox_adb.sh      # adb push/install/checksum helper
-├── plugin/index.ts             # opencode plugin tools: keybox_verify/fetch/select
+├── plugin/                     # opencode plugin tools: keybox_verify/fetch/select
 ├── java/                       # JUnit 5 + adb upload test
 ├── evals/                      # example skill test prompts
-├── tests/                      # Python config sanity tests
+├── tests/                      # Python config and verifier tests
 └── .gitignore
 ```
 
@@ -73,7 +73,7 @@ See [`java/README.md`](java/README.md). Short version:
 
 ```bash
 cd java
-KEYBOX_XML=/mnt/d/Downloads/keybox.xml ANDROID_SERIAL=<serial> \
+KEYBOX_XML=/path/to/keybox.xml ANDROID_SERIAL=<serial> \
   RUN_ADB_UPLOAD_TEST=true mvn test
 ```
 
@@ -82,7 +82,7 @@ Without `RUN_ADB_UPLOAD_TEST=true`, the upload test is skipped (the adb availabi
 Manual push helper:
 
 ```bash
-scripts/push_keybox_adb.sh /mnt/d/Downloads/keybox.xml [serial]
+scripts/push_keybox_adb.sh /path/to/keybox.xml [serial]
 ```
 
 ## opencode plugin
@@ -92,11 +92,11 @@ Add to your `opencode.json` `plugin` array with an absolute path or relative pat
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": ["/mnt/d/documents/desenvolvimento/keybox-sentinel/plugin/index.ts"]
+  "plugin": ["/path/to/keybox-sentinel/plugin/index.ts"]
 }
 ```
 
-Restart opencode. The plugin exposes `keybox_verify`, `keybox_fetch`, and `keybox_select` tools backed by the scripts.
+Install the plugin dependencies with `npm install` inside `plugin/`, then restart opencode. The plugin exposes `keybox_verify`, `keybox_fetch`, and `keybox_select` tools backed by the scripts.
 
 ## Validation semantics
 
@@ -105,13 +105,14 @@ For every keybox and every `<Key>` chain:
 1. XML structure and private key present.
 2. Private key matches leaf certificate public key.
 3. Chain verifies with `openssl verify` to a trusted Google root:
-   - Hardware/factory RSA-4096 root (`f92009e853b6b045`, current or legacy 2019 self-signed).
+   - Hardware/factory RSA-4096 root (`f92009e853b6b045`). Older re-issues of this root (2016, 2019, 2021) are trusted because they carry the same public key as the current official root.
    - RKP EC P-384 root (`CN=Key Attestation CA1`).
+   - The chain's last certificate is trusted only when its public key matches a root published at `/attestation/root`.
    - Software AOSP root is classified and rejected.
 4. **Every** certificate serial is absent from Google's CRL (keys treated as decimal and hex).
 5. **Every** certificate is within its validity window at current UTC time.
 
-A keybox passes only if all checks pass (`RESULT: OK`, exit 0).
+A keybox passes only if all checks pass (`RESULT: OK`, exit 0). The CRL and roots are downloaded live on every run; nothing is cached.
 
 ## Sources
 

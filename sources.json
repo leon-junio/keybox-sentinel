@@ -5,7 +5,7 @@
     "crl": "https://android.googleapis.com/attestation/status",
     "roots": "https://android.googleapis.com/attestation/root",
     "crl_notes": "entries map serial -> {status, reason}; keys may be decimal or hex strings; normalize both",
-    "root_notes": "JSON array of PEM roots: hardware RSA-4096 (serial F1C172A699EAF51D, legacy 2019 root D50FF25BA3F2D6B3 not listed), RKP EC P-384 CN=Key Attestation CA1, PQC root"
+    "root_notes": "JSON array of PEM roots: hardware RSA-4096 (serial F1C172A699EAF51D; older re-issues E8FA196314D2FA18, D50FF25BA3F2D6B3, C36B7C44B9AE1831 share its public key and are not listed), RKP EC P-384 CN=Key Attestation CA1, PQC root"
   },
   "sources": [
     {

@@ -7,7 +7,7 @@
 3. via `su -c`, backs up an existing `/data/adb/tricky_store/keybox.xml` once to `keybox.xml.bak`, copies the new file, sets `root:root` / `644`, removes the temp file;
 4. compares `sha256sum` on the device with the local file.
 
-The upload test only runs when `RUN_ADB_UPLOAD_TEST=true`; otherwise it is skipped. The availability test skips automatically when `adb` is missing or no device is connected.
+The upload test only runs when `RUN_ADB_UPLOAD_TEST=true`; otherwise it is skipped. Both tests skip automatically when `adb` is missing or no authorized device is connected.
 
 ## Requirements
 
@@ -25,7 +25,7 @@ cd java
 mvn test
 
 # actually push a keybox to the device
-KEYBOX_XML=/mnt/d/Downloads/keybox.xml \
+KEYBOX_XML=/path/to/keybox.xml \
 ANDROID_SERIAL=<device-serial> \
 RUN_ADB_UPLOAD_TEST=true \
 mvn test
@@ -37,7 +37,7 @@ Optional variables:
 |---|---|---|
 | `ADB` | `adb` | adb executable |
 | `ANDROID_SERIAL` | first authorized device | target device |
-| `KEYBOX_XML` | `/mnt/d/Downloads/keybox.xml` | local keybox path (or `-Dkeybox.xml=...`) |
+| `KEYBOX_XML` | unset | local keybox path (or `-Dkeybox.xml=...`); required for the upload test |
 | `DEVICE_KEYBOX_PATH` | `/data/adb/tricky_store/keybox.xml` | remote path |
 | `SU_BIN` | `su` | root helper used in `adb shell` |
 | `RUN_ADB_UPLOAD_TEST` | unset | must be `true` to write on device |

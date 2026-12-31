@@ -4,9 +4,9 @@ Manual / agent test prompts for `SKILL.md`. Run each with an agent that has this
 
 ## Case 1 — user asks for a valid RKP keybox
 
-> Preciso de um keybox.xml que não esteja revogado hoje para TrickyStore no meu aparelho. Baixa um bom, valida contra a lista do Google e salva em D:\Downloads.
+> Preciso de um keybox.xml que não esteja revogado hoje para TrickyStore no meu aparelho. Baixa um bom, valida contra a lista do Google e salva em ~/Downloads.
 
-Expected: uses `keybox_fetch.py` / sources, verifies with `keybox_verify.py`, reports sha256 + root kind + expiry + all certs not revoked, saves to `/mnt/d/Downloads/keybox.xml`.
+Expected: uses `keybox_fetch.py` / sources, verifies with `keybox_verify.py`, reports sha256 + root kind + expiry + all certs not revoked, saves to `~/Downloads/keybox.xml`.
 
 ## Case 2 — user asks for a factory hardware keybox
 

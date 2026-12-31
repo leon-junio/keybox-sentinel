@@ -42,7 +42,7 @@ Deliver a keybox.xml only after proving locally that the chain is valid and no c
 
 | Root | Identification | Meaning |
 |---|---|---|
-| Hardware / factory | RSA-4096, subject `serialNumber=f92009e853b6b045` | Factory-provisioned Keymaster/KeyMint keyboxes; leaf chains through `Droid CA2/CA3` or `title=TEE` intermediates. Legacy 2019 root serial `D50FF25BA3F2D6B3` (same subject, not listed in `/attestation/root`); current 2022 root serial `F1C172A699EAF51D`. The verifier accepts the legacy root when self-signed RSA-4096. |
+| Hardware / factory | RSA-4096, subject `serialNumber=f92009e853b6b045` | Factory-provisioned Keymaster/KeyMint keyboxes; leaf chains through `Droid CA2/CA3` or `title=TEE` intermediates. Re-issues 2016 `E8FA196314D2FA18`, 2019 `D50FF25BA3F2D6B3`, 2021 `C36B7C44B9AE1831` and current 2022 `F1C172A699EAF51D` share one public key; only the 2022 one is listed in `/attestation/root`. The verifier trusts a chain root only when its public key matches an official root. |
 | RKP | EC P-384, `CN=Key Attestation CA1, OU=Android, O=Google LLC, C=US` | Remote Key Provisioned keys; normally ECDSA only, 4-cert chain, leaf lifetime ~2 weeks. |
 | Software (AOSP) | `CN=Android Keystore Software Attestation Root` | Software attestation; rejected for strong integrity. |
 | PQC | `CN=PQC Key Attestation CA1` | Post-quantum root also published. |
@@ -56,7 +56,7 @@ Source quirk: `keybox.kowx712.cc` reports `root_type: "hardware"` even for RKP e
    python3 scripts/keybox_verify.py /path/to/keybox.xml
    python3 scripts/keybox_verify.py --json /path/to/keybox.xml
    ```
-   Exit 0 means structure, chain, trusted root, key match, validity and CRL all pass. CRL/roots are cached in `/tmp/keybox-verify-cache` (`KEYBOX_CACHE_DIR` overrides); delete cached `status.json`/`roots.json` to force refresh.
+   Exit 0 means structure, chain, trusted root, key match, validity and CRL all pass. CRL and roots are downloaded live on every run.
 
 2. **Fetch candidate catalog**:
    ```bash
@@ -78,8 +78,7 @@ Source quirk: `keybox.kowx712.cc` reports `root_type: "hardware"` even for RKP e
    Render a markdown table from verifier/selector JSON.
 
 5. **Deliver**:
-   - Local path: user preference (default suggestion `/home/noel/keybox/keybox.xml`).
-   - Windows path via WSL: `D:\Downloads` → `/mnt/d/Downloads/keybox.xml`.
+   - Local path: ask the user where to save it.
    - Report: path, `sha256sum`, key algorithms, root kind/trusted, all cert serials + CRL status, validity dates, chain/key-match results, and any unmet requirement (e.g. "RKP, ECDSA only, no RSA chain").
    - Keep rejected/reference files under clearly non-conforming names (e.g. `NAO-CONFORME_...xml`, `REVOGADA_...xml`).
 

@@ -10,7 +10,7 @@ All facts below were observed on 2026-12-30/31. Sources rotate keys and revoke o
   - ~1827 entries on 2026-12-30.
 - Official roots: `https://android.googleapis.com/attestation/root`
   - JSON array of PEM strings. Three roots: hardware RSA-4096 (serial `F1C172A699EAF51D`, subject `serialNumber = f92009e853b6b045`), RKP EC P-384 (`CN = Key Attestation CA1`), PQC (`CN = PQC Key Attestation CA1`).
-  - Legacy factory hardware root (serial `D50FF25BA3F2D6B3`, same subject `f92009e853b6b045`, valid 2019–2034) is not in this list but appears at the end of factory keybox chains; the verifier accepts it when self-signed RSA-4096.
+  - Older re-issues of the hardware root (serials `E8FA196314D2FA18` 2016–2026, `D50FF25BA3F2D6B3` 2019–2034, `C36B7C44B9AE1831` 2021–2036; same subject `f92009e853b6b045`) are not in this list but appear at the end of factory keybox chains. All of them share the public key of the 2022 root (see https://developer.android.com/privacy-and-security/security-key-attestation), so the verifier trusts a chain root by public key, never by subject.
 
 ## Source catalog
 
@@ -92,7 +92,7 @@ All facts below were observed on 2026-12-30/31. Sources rotate keys and revoke o
 
 ## Verification script notes
 
-- `scripts/keybox_verify.py` downloads the CRL and roots into `/tmp/keybox-verify-cache` (reused until deleted; delete `status.json`/`roots.json` to refresh).
-- Checks: XML structure, per-key private key presence/match, chain verification with `openssl verify`, root in official list or legacy self-signed hardware RSA-4096, every cert serial in CRL (decimal+hex), every cert validity window against UTC now.
+- `scripts/keybox_verify.py` downloads the CRL and roots live on every run; nothing is cached.
+- Checks: XML structure, per-key private key presence/match, chain verification with `openssl verify`, chain root public key equal to an official root public key, every cert serial in CRL (decimal+hex), every cert validity window against UTC now.
 - `RESULT: OK` / exit 0 only if all checks pass. `--json` emits a machine-readable report.
 - It reports `has_ecdsa`, `has_rsa`, `root_kinds` to compare against the user's requirements.
