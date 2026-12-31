@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "updated": "2026-12-31",
+  "google": {
+    "crl": "https://android.googleapis.com/attestation/status",
+    "roots": "https://android.googleapis.com/attestation/root",
+    "crl_notes": "entries map serial -> {status, reason}; keys may be decimal or hex strings; normalize both",
+    "root_notes": "JSON array of PEM roots: hardware RSA-4096 (serial F1C172A699EAF51D, legacy 2019 root D50FF25BA3F2D6B3 not listed), RKP EC P-384 CN=Key Attestation CA1, PQC root"
+  },
+  "sources": [
+    {
+      "name": "evoker",
+      "adapter": "evoker",
+      "index": "https://evoker.qzz.io/keys.json",
+      "download_base": "https://evoker.qzz.io/",
+      "kind": "index",
+      "fields": ["sha256_xml", "file", "filename", "xml_bytes", "updated_at", "serials", "expires_at", "root.kind", "root.subject", "chain_ok", "key_match", "manufacturer", "crl_revoked", "crl_reason", "crl_checked_at", "status"],
+      "notes": "Best starting index. root.kind is rkp or hardware; status strong/revoked/expired. Direct XML download from base + file. Check sha256_xml."
+    },
+    {
+      "name": "kowx712",
+      "adapter": "kowx712 (metadata only in keybox_fetch.py; API list open)",
+      "index": "https://keybox.kowx712.cc/api/keyboxes?page=N",
+      "detail": "https://keybox.kowx712.cc/api/keyboxes/{id}",
+      "rkp_info": "https://keybox.kowx712.cc/api/keyboxes/{id}/rkp",
+      "download_endpoint": "POST https://keybox.kowx712.cc/api/keyboxes/{id}/download",
+      "kind": "api",
+      "fields": ["id", "status", "root_type", "is_rkp", "key_format", "nearest_expiry", "created_at", "download_count", "cert_count", "display"],
+      "notes": "50/page, total ~402. root_type=hardware is set even for RKP; use is_rkp. Download requires Turnstile/reCAPTCHA token + Telegram verification; not scriptable. HTTP 429 after bursts (~150 req); pace requests. sort= and limit=100 returned 400; default ?page=N works. Newest ~300 entries were valid RKP; old ids include revoked factory (e.g. id 1 ecdsa,rsa revoked)."
+    },
+    {
+      "name": "rawbin",
+      "adapter": "rawbin",
+      "index": "https://rawbin.dpejoh.com/catalog",
+      "kind": "catalog",
+      "fields": ["id", "source", "version", "serial", "timestamp", "last_checked", "revoked", "softbanned", "rkp", "expires_at"],
+      "notes": "TAKR/specter mirror. No direct XML URL in catalog. On 2026-12-30 all non-RKP entries were revoked or one AOSP software softbanned; clean entries were RKP."
+    },
+    {
+      "name": "lonix",
+      "adapter": "lonix",
+      "latest": "https://lonixbox.xyz/kb/latest.json",
+      "history": "https://lonixbox.xyz/kb/history.json",
+      "download_base": "https://lonixbox.xyz/kb/",
+      "kind": "latest+history",
+      "fields": ["version", "certs", "expires", "sha256", "url", "updated"],
+      "notes": "History items include certificate chain subjects (all observed RKP Key Attestation CA1). Direct download via url."
+    },
+    {
+      "name": "lengkey",
+      "adapter": "lengkey",
+      "index": "https://raw.githubusercontent.com/muchen118/leng-key/main/site/catalog.json",
+      "green": "https://raw.githubusercontent.com/muchen118/leng-key/main/site/green.jsonl",
+      "status": "https://raw.githubusercontent.com/muchen118/leng-key/main/site/status.json",
+      "kind": "pool",
+      "fields": ["name", "source", "url", "sha256", "algorithm", "serial", "leaf_not_before", "leaf_not_after", "root_subject", "rkp", "three_green", "revocation", "vendor"],
+      "notes": "Aggregates lonix, rawbin, kp-keybox, yuri. Items with three_green=true are candidate valid."
+    },
+    {
+      "name": "fakhrads",
+      "adapter": "single",
+      "url": "https://keybox.fakhrads.dev/keybox.xml",
+      "kind": "single",
+      "notes": "Single RKP keybox (DeviceID ZeroOne). Observed key_match=false against leaf; rejected by verifier."
+    },
+    {
+      "name": "yuri",
+      "adapter": "single",
+      "url": "https://raw.githubusercontent.com/Yurii0307/yurikey/main/key",
+      "kind": "single-base64",
+      "notes": "Base64 XML. Observed RKP, ECDSA only, leaf expired 2026-12-01."
+    },
+    {
+      "name": "ddex",
+      "adapter": "single",
+      "url": "https://raw.githubusercontent.com/dare-devil-ex/keyboxxBot/main/keybox.xml",
+      "kind": "single-xml",
+      "notes": "Observed RKP, ECDSA only, leaf expired 2026-12-30 06:55 UTC."
+    },
+    {
+      "name": "meowdump",
+      "adapter": "manual",
+      "urls": [
+        "https://github.com/MeowDump/Integrity-Box/releases/download/archive/Megatron",
+        "https://github.com/MeowDump/Integrity-Box/releases/download/archive/Megatron16",
+        "https://github.com/MeowDump/Integrity-Box/releases/download/archive/Megatronus"
+      ],
+      "kind": "encoded-archive",
+      "notes": "Nested encoding: repeated base64 (10 layers), hex, then ROT13 on Latin-1 XML. Megatron/Megatron16 decode to RKP keyboxes. Decode snippet in references/sources.md."
+    }
+  ]
+}
