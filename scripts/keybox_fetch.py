@@ -12,6 +12,7 @@ Catalog entries are normalized dicts with:
 `valid` is only the source's claim; always run keybox_verify.py before use.
 """
 import argparse
+import datetime
 import hashlib
 import json
 import os
@@ -108,7 +109,7 @@ def fetch_lonix(timeout):
         "algorithm": "unknown",
         "status": "unknown",
         "revoked": None,
-        "valid": True,
+        "valid": None,
         "downloadable": bool(latest.get("url")),
         "updated_at": latest.get("updated"),
     }]
@@ -189,9 +190,16 @@ def fetch_single(name, timeout):
         "algorithm": "unknown",
         "status": "unknown",
         "revoked": None,
-        "valid": True,
+        "valid": None,
         "downloadable": True,
     }]
+
+
+def expiry_rank(entry):
+    expires = (entry.get("expires_at") or "")[:10]
+    if not expires[:4].isdigit():
+        return 0
+    return -int("".join(c for c in expires if c.isdigit()))
 
 
 ADAPTERS = {
@@ -268,20 +276,13 @@ def main(argv=None):
 
     entries = [e for e in entries if wanted(e, args.klass, args.include_invalid)]
 
-    def sort_key(e):
-        # valid/better first, then latest expiry (string ISO-ish), then source/name
-        return (0 if e.get("valid") else 1, "" if e.get("valid") else "z",
-                tuple(-ord(c) for c in (e.get("expires_at") or "")))
-
-    # Simpler deterministic sort: valid first, expires_at desc, source/name
-    entries.sort(key=lambda e: (0 if e.get("valid") else 1,
-                                -(int("".join(filter(str.isdigit, (e.get("expires_at") or "")[:10]))) if (e.get("expires_at") or "")[:4].isdigit() else 0),
+    entries.sort(key=lambda e: (0 if e.get("valid") else 1, expiry_rank(e),
                                 e.get("source") or "", e.get("name") or ""))
     if args.limit and args.limit > 0:
         entries = entries[: args.limit]
 
     summary = {
-        "generated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+        "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "sources": sources,
         "class": args.klass,
         "errors": errors,
