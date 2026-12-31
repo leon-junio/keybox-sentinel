@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -25,7 +24,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * <ul>
  *   <li>{@code ADB} — adb executable (default {@code adb}).</li>
  *   <li>{@code ANDROID_SERIAL} — target device serial (otherwise first authorized device).</li>
- *   <li>{@code KEYBOX_XML} — local keybox.xml to upload (default {@code /mnt/d/Downloads/keybox.xml}).</li>
+ *   <li>{@code KEYBOX_XML} — local keybox.xml to upload (required for the upload test).</li>
  *   <li>{@code DEVICE_KEYBOX_PATH} — remote destination (default {@code /data/adb/tricky_store/keybox.xml}).</li>
  *   <li>{@code SU_BIN} — root helper (default {@code su}).</li>
  *   <li>{@code RUN_ADB_UPLOAD_TEST=true} — required to actually push/write on the device.</li>
@@ -56,22 +55,27 @@ class AdbKeyboxUploadTest {
     }
 
     private static ExecResult run(long timeoutSeconds, List<String> cmd) throws Exception {
-        ProcessBuilder pb = new ProcessBuilder(cmd);
-        pb.redirectErrorStream(true);
-        Process p;
+        Path outFile = Files.createTempFile("keybox-sentinel-exec", ".log");
         try {
-            p = pb.start();
-        } catch (IOException e) {
-            return new ExecResult(127, "", e.getMessage() == null ? e.toString() : e.getMessage());
+            ProcessBuilder pb = new ProcessBuilder(cmd);
+            pb.redirectErrorStream(true);
+            pb.redirectOutput(outFile.toFile());
+            Process p;
+            try {
+                p = pb.start();
+            } catch (IOException e) {
+                return new ExecResult(127, "", e.getMessage() == null ? e.toString() : e.getMessage());
+            }
+            p.getOutputStream().close();
+            boolean done = p.waitFor(timeoutSeconds, TimeUnit.SECONDS);
+            if (!done) {
+                p.destroyForcibly();
+                return new ExecResult(124, "", "timeout after " + timeoutSeconds + "s");
+            }
+            return new ExecResult(p.exitValue(), Files.readString(outFile, StandardCharsets.UTF_8), "");
+        } finally {
+            Files.deleteIfExists(outFile);
         }
-        p.getOutputStream().close();
-        boolean done = p.waitFor(timeoutSeconds, TimeUnit.SECONDS);
-        if (!done) {
-            p.destroyForcibly();
-            return new ExecResult(124, "", "timeout after " + timeoutSeconds + "s");
-        }
-        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        return new ExecResult(p.exitValue(), out, "");
     }
 
     private static List<String> adbCmd(String serial, String... args) {
@@ -117,13 +121,7 @@ class AdbKeyboxUploadTest {
         if (p == null || p.isBlank()) {
             p = System.getenv("KEYBOX_XML");
         }
-        if (p == null || p.isBlank()) {
-            p = System.getenv("KEYBOX_PATH");
-        }
-        if (p == null || p.isBlank()) {
-            p = "/mnt/d/Downloads/keybox.xml";
-        }
-        return Paths.get(p);
+        return (p == null || p.isBlank()) ? null : Paths.get(p);
     }
 
     private static String sha256(Path p) throws Exception {
@@ -144,7 +142,7 @@ class AdbKeyboxUploadTest {
     void adbAvailableAndDeviceConnected() throws Exception {
         assumeTrue(adbResponds(), "adb not available (install adb or set ADB=/path/to/adb)");
         String serial = resolveSerial();
-        assertNotNull(serial, "no authorized device found in `adb devices`");
+        assumeTrue(serial != null, "no authorized device found in `adb devices`");
         ExecResult state = run(15, adbCmd(serial, "get-state"));
         assertEquals(0, state.code(), "adb get-state failed: " + state.all());
         assertEquals("device", state.stdout().trim());
@@ -155,10 +153,10 @@ class AdbKeyboxUploadTest {
     void uploadsKeyboxAndVerifiesChecksum() throws Exception {
         assumeTrue(adbResponds(), "adb not available (install adb or set ADB=/path/to/adb)");
         String serial = resolveSerial();
-        assertNotNull(serial, "no authorized device found in `adb devices`");
+        assumeTrue(serial != null, "no authorized device found in `adb devices`");
 
         Path keybox = keyboxPath();
-        assumeTrue(Files.isRegularFile(keybox), "KEYBOX_XML not set or file missing: " + keybox);
+        assumeTrue(keybox != null && Files.isRegularFile(keybox), "KEYBOX_XML not set or file missing: " + keybox);
         String xml = Files.readString(keybox, StandardCharsets.UTF_8);
         assertTrue(xml.contains("<AndroidAttestation"), "not a keybox.xml (missing AndroidAttestation): " + keybox);
 
