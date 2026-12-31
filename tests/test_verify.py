@@ -60,7 +60,6 @@ class VerifyFileTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.dir = self.tmp.name
-        self.now = datetime.now(timezone.utc)
         self.official_key = self.path("official.key")
         self.official_cert = self.path("official.pem")
         make_key(self.official_key)
@@ -83,7 +82,7 @@ class VerifyFileTests(unittest.TestCase):
 
     def test_chain_to_official_root_passes(self) -> None:
         keybox = self.keybox_signed_by(self.official_cert, self.official_key)
-        report = kv.verify_file(keybox, {}, self.roots, self.now)
+        report = kv.verify_file(keybox, {}, self.roots, datetime.now(timezone.utc))
         self.assertTrue(report["ok"], report["checks"])
         self.assertEqual(report["root_kinds"], ["hardware"])
 
@@ -91,7 +90,7 @@ class VerifyFileTests(unittest.TestCase):
         reissued = self.path("reissued.pem")
         make_self_signed(self.official_key, reissued, HARDWARE_SUBJECT, "0x1002")
         keybox = self.keybox_signed_by(reissued, self.official_key)
-        report = kv.verify_file(keybox, {}, self.roots, self.now)
+        report = kv.verify_file(keybox, {}, self.roots, datetime.now(timezone.utc))
         self.assertTrue(report["ok"], report["checks"])
         self.assertEqual(report["root_kinds"], ["hardware"])
 
@@ -101,14 +100,14 @@ class VerifyFileTests(unittest.TestCase):
         openssl("genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:4096", "-out", forged_key)
         make_self_signed(forged_key, forged_cert, HARDWARE_SUBJECT, "0x1003")
         keybox = self.keybox_signed_by(forged_cert, forged_key)
-        report = kv.verify_file(keybox, {}, self.roots, self.now)
+        report = kv.verify_file(keybox, {}, self.roots, datetime.now(timezone.utc))
         self.assertFalse(report["ok"])
         self.assertFalse(report["checks"]["root_trusted"])
 
     def test_revoked_leaf_is_rejected(self) -> None:
         keybox = self.keybox_signed_by(self.official_cert, self.official_key)
         revoked = {0x2002: {"status": "REVOKED", "reason": "KEY_COMPROMISE"}}
-        report = kv.verify_file(keybox, revoked, self.roots, self.now)
+        report = kv.verify_file(keybox, revoked, self.roots, datetime.now(timezone.utc))
         self.assertFalse(report["ok"])
         self.assertFalse(report["checks"]["all_certificates_not_revoked"])
 
@@ -119,7 +118,7 @@ class VerifyFileTests(unittest.TestCase):
         make_key(other_key)
         keybox = self.path("keybox.xml")
         write_keybox(keybox, other_key, [leaf, self.official_cert])
-        report = kv.verify_file(keybox, {}, self.roots, self.now)
+        report = kv.verify_file(keybox, {}, self.roots, datetime.now(timezone.utc))
         self.assertFalse(report["ok"])
         self.assertFalse(report["checks"]["private_key_matches_leaf"])
 
