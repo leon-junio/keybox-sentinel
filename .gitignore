@@ -1,0 +1,21 @@
+# keybox outputs (never commit real keyboxes / private keys)
+keybox*.xml
+keybox-*.xml
+keybox*.zip
+*.keybox
+keys/
+catalog.json
+keybox-validos.zip
+report.json
+pending_keybox.xml
+NAO-CONFORME_*
+REVOGADA_*
+
+# build / caches
+java/target/
+plugin/node_modules/
+__pycache__/
+*.pyc
+.idea/
+.vscode/
+.DS_Store
